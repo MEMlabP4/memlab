@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MemLab - Auth, Saved Traces & UX States</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 24px; background: #0f172a; color: #f8fafc; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin-top: 0; color: #38bdf8; }
+    .card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+      padding: 20px; margin-bottom: 20px;
+    }
+    .tabs { display: flex; gap: 10px; margin-bottom: 16px; }
+    button {
+      padding: 10px 16px; border-radius: 8px; border: none; cursor: pointer;
+      background: #0284c7; color: #fff; font-weight: 600;
+    }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #334155; }
+    button.secondary.active { background: #0284c7; }
+    button.danger { background: #dc2626; }
+    input {
+      width: 100%; padding: 10px; margin: 6px 0 14px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc;
+    }
+    .state-box {
+      padding: 14px; border-radius: 8px; margin-top: 12px; font-size: 0.95rem;
+      display: none;
+    }
+    .loading { background: #1e3a8a; color: #bfdbfe; display: block; }
+    .empty { background: #334155; color: #cbd5e1; display: block; }
+    .error { background: #7f1d1d; color: #fecaca; display: block; }
+    .success { background: #14532d; color: #bbf7d0; display: block; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #334155; padding: 10px; text-align: left; }
+    th { background: #0f172a; color: #38bdf8; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>MemLab — Auth Screens & Saved Traces</h1>
+
+    <!-- Auth Section -->
+    <div class="card">
+      <div class="tabs">
+        <button class="secondary active" id="loginTab" onclick="switchTab('login')">Login</button>
+        <button class="secondary" id="signupTab" onclick="switchTab('signup')">Sign Up</button>
+      </div>
+
+      <form id="authForm" onsubmit="handleAuth(event)">
+        <div id="nameField" class="hidden">
+          <label>Full Name</label>
+          <input type="text" id="fullName" placeholder="e.g. Shahmir Khan" />
+        </div>
+        <label>Email</label>
+        <input type="email" id="email" required placeholder="student@memlab.edu" />
+        <label>Password</label>
+        <input type="password" id="password" required minlength="6" placeholder="••••••••" />
+        <button type="submit" id="authBtn">Login</button>
+      </form>
+      <div id="authState" class="state-box"></div>
+    </div>
+
+    <!-- Saved Traces Section -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h3 style="margin:0;">Saved Simulation Traces</h3>
+        <div>
+          <button onclick="addSampleTrace()">+ Save Sample Trace</button>
+          <button class="secondary" onclick="simulateError()">Test Error State</button>
+        </div>
+      </div>
+
+      <div id="traceState" class="state-box empty">No saved traces yet. Click "+ Save Sample Trace" to add one.</div>
+
+      <table id="tracesTable" class="hidden">
+        <thead>
+          <tr>
+            <th>Trace Name</th>
+            <th>Algorithm</th>
+            <th>Frames</th>
+            <th>Faults</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="tracesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let mode = 'login';
+    const traces = [];
+
+    function switchTab(selected) {
+      mode = selected;
+      document.getElementById('loginTab').classList.toggle('active', mode === 'login');
+      document.getElementById('signupTab').classList.toggle('active', mode === 'signup');
+      document.getElementById('nameField').classList.toggle('hidden', mode === 'login');
+      document.getElementById('authBtn').textContent = mode === 'login' ? 'Login' : 'Create Account';
+      document.getElementById('authState').className = 'state-box';
+    }
+
+    function handleAuth(e) {
+      e.preventDefault();
+      const box = document.getElementById('authState');
+      box.className = 'state-box loading';
+      box.textContent = mode === 'login' ? 'Signing in...' : 'Creating account...';
+
+      setTimeout(() => {
+        const email = document.getElementById('email').value;
+        box.className = 'state-box success';
+        box.textContent = mode === 'login'
+          ? `Welcome back, ${email}!`
+          : `Account created for ${email}.`;
+      }, 600);
+    }
+
+    function renderTraces() {
+      const table = document.getElementById('tracesTable');
+      const body = document.getElementById('tracesBody');
+      const state = document.getElementById('traceState');
+
+      if (traces.length === 0) {
+        table.classList.add('hidden');
+        state.className = 'state-box empty';
+        state.textContent = 'No saved traces yet. Click "+ Save Sample Trace" to add one.';
+        return;
+      }
+
+      state.className = 'state-box';
+      table.classList.remove('hidden');
+      body.innerHTML = traces.map((t, i) => `
+        <tr>
+          <td>${t.name}</td>
+          <td>${t.algo}</td>
+          <td>${t.frames}</td>
+          <td>${t.faults}</td>
+          <td><button class="danger" onclick="deleteTrace(${i})">Delete</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function addSampleTrace() {
+      const state = document.getElementById('traceState');
+      state.className = 'state-box loading';
+      state.textContent = 'Saving trace...';
+
+      setTimeout(() => {
+        traces.push({
+          name: `Trace #${traces.length + 1}`,
+          algo: traces.length % 2 === 0 ? 'FIFO' : 'LRU',
+          frames: 3,
+          faults: 9 + (traces.length % 3)
+        });
+        renderTraces();
+      }, 400);
+    }
+
+    function deleteTrace(index) {
+      traces.splice(index, 1);
+      renderTraces();
+    }
+
+    function simulateError() {
+      const state = document.getElementById('traceState');
+      state.className = 'state-box error';
+      state.textContent = 'Error: Could not reach backend API. Please try again.';
+    }
+  </script>
+</body>
+</html>
