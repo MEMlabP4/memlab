@@ -28,4 +28,4 @@ jobs:
           pip install pytest httpx
 
       - name: Run pytest API tests
-        run: pytest tests/test_api.py
+        run: python -m pytest tests/test_api.py
